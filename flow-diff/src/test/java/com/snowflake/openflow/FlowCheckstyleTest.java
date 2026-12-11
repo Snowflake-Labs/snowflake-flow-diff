@@ -25,6 +25,7 @@ import com.snowflake.openflow.checkstyle.CheckstyleRulesConfig.RuleConfig;
 import com.snowflake.openflow.checkstyle.DefaultCheckstyleRules;
 import org.apache.nifi.flow.ConnectableComponent;
 import org.apache.nifi.flow.VersionedConnection;
+import org.apache.nifi.flow.VersionedProcessGroup;
 import org.apache.nifi.registry.flow.FlowSnapshotContainer;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -568,6 +569,64 @@ class FlowCheckstyleTest {
         final List<String> violations = FlowCheckstyle.getCheckstyleViolations(current, "RemovedConnectionFlow", removedConnectionConfig());
 
         assertEquals(0, violations.size());
+    }
+
+    @Test
+    void testSetupJournalTablesBackoffReportsRetriedRetryWithoutYield() throws IOException {
+        final FlowSnapshotContainer container = loadFlow("flow_v12_setup_journal_tables_backoff.json");
+        final CheckstyleRulesConfig config = new CheckstyleRulesConfig(List.of("setupJournalTablesBackoff"), null, null);
+
+        final List<String> violations = FlowCheckstyle.getCheckstyleViolations(container, "JournalBackoffFlow", config);
+
+        assertEquals(2, violations.size());
+        assertEquals(1, countViolationsContaining(violations, "journal-penalize"));
+        assertEquals(1, countViolationsContaining(violations, "journal-nested-penalize"));
+        assertTrue(violations.stream().allMatch(violation -> violation.contains("PENALIZE_FLOWFILE") && violation.contains("YIELD_PROCESSOR")));
+    }
+
+    @Test
+    void testSetupJournalTablesBackoffPassesWithYieldProcessor() throws IOException {
+        final FlowSnapshotContainer container = loadFlow("flow_v12_setup_journal_tables_backoff.json");
+        final CheckstyleRulesConfig config = new CheckstyleRulesConfig(List.of("setupJournalTablesBackoff"), null, null);
+        final VersionedProcessGroup rootGroup = container.getFlowSnapshot().getFlowContents();
+
+        rootGroup.getProcessors().forEach(processor -> processor.setBackoffMechanism("YIELD_PROCESSOR"));
+        rootGroup.getProcessGroups().forEach(group -> group.getProcessors().forEach(processor -> processor.setBackoffMechanism("YIELD_PROCESSOR")));
+
+        assertEquals(0, FlowCheckstyle.getCheckstyleViolations(container, "JournalBackoffFlow", config).size());
+    }
+
+    @Test
+    void testSetupJournalTablesBackoffIgnoresRetryThatIsNotRetried() throws IOException {
+        final FlowSnapshotContainer container = loadFlow("flow_v12_setup_journal_tables_backoff.json");
+        final CheckstyleRulesConfig config = new CheckstyleRulesConfig(List.of("setupJournalTablesBackoff"), null, null);
+
+        final List<String> violations = FlowCheckstyle.getCheckstyleViolations(container, "JournalBackoffFlow", config);
+
+        assertEquals(0, countViolationsContaining(violations, "journal-not-retried"));
+        assertEquals(0, countViolationsContaining(violations, "journal-failure-retried"));
+        assertEquals(0, countViolationsContaining(violations, "other-penalize"));
+        assertEquals(0, countViolationsContaining(violations, "journal-yield"));
+    }
+
+    @Test
+    void testSetupJournalTablesBackoffComponentExclusion() throws IOException {
+        final FlowSnapshotContainer container = loadFlow("flow_v12_setup_journal_tables_backoff.json");
+        final CheckstyleRulesConfig config = CheckstyleRulesConfig.fromFile("src/test/resources/checkstyle_setup_journal_tables_backoff_exclusion.yaml");
+
+        final List<String> violations = FlowCheckstyle.getCheckstyleViolations(container, "JournalBackoffFlow", config);
+
+        assertEquals(1, violations.size());
+        assertEquals(1, countViolationsContaining(violations, "journal-nested-penalize"));
+    }
+
+    @Test
+    void testSetupJournalTablesBackoffIsIncludedByDefault() throws IOException {
+        final FlowSnapshotContainer container = loadFlow("flow_v12_setup_journal_tables_backoff.json");
+
+        final List<String> violations = FlowCheckstyle.getCheckstyleViolations(container, "JournalBackoffFlow", null);
+
+        assertEquals(1, countViolationsContaining(violations, "journal-penalize"));
     }
 
     private static FlowSnapshotContainer loadFlow(final String resource) throws IOException {
