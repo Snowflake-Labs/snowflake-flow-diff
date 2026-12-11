@@ -22,6 +22,7 @@ import com.snowflake.openflow.checkstyle.rules.ConcurrentTasksRule;
 import com.snowflake.openflow.checkstyle.rules.EnforcePrioritizer;
 import com.snowflake.openflow.checkstyle.rules.NoSelfLoopRule;
 import com.snowflake.openflow.checkstyle.rules.RemovedConnectionRule;
+import com.snowflake.openflow.checkstyle.rules.SetupJournalTablesBackoffRule;
 import com.snowflake.openflow.checkstyle.rules.SnapshotMetadataRule;
 import com.snowflake.openflow.checkstyle.rules.naming.ControllerServiceNamingRule;
 import com.snowflake.openflow.checkstyle.rules.naming.ParameterContextNamingRule;
@@ -47,7 +48,8 @@ public enum DefaultCheckstyleRules {
     PROCESSOR_NAMING("processorNaming", new ProcessorNamingRule()),
     CONTROLLER_SERVICE_NAMING("controllerServiceNaming", new ControllerServiceNamingRule()),
     PARAMETER_CONTEXT_NAMING("parameterContextNaming", new ParameterContextNamingRule()),
-    PARAMETER_PROVIDER_NAMING("parameterProviderNaming", new ParameterProviderNamingRule());
+    PARAMETER_PROVIDER_NAMING("parameterProviderNaming", new ParameterProviderNamingRule()),
+    SETUP_JOURNAL_TABLES_BACKOFF("setupJournalTablesBackoff", new SetupJournalTablesBackoffRule());
 
     private final String id;
     private final CheckstyleRule implementation;
