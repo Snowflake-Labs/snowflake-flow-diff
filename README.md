@@ -179,6 +179,7 @@ The following table summarizes what each rule reports and which identifiers you 
 | `controllerServiceNaming` | Controller Service name, type, and UUID | Controller Service UUID (`VersionedControllerService#getIdentifier`) |
 | `parameterContextNaming` | Parameter Context name | _Not applicable_ |
 | `parameterProviderNaming` | Parameter Provider name, type, and UUID | _Not applicable_ |
+| `setupJournalTablesBackoff` | Processor name and UUID | Processor UUID (`VersionedProcessor#getIdentifier`) |
 
 Available rules:
 - `concurrentTasks` to check the number of concurrent tasks and define an upper limit (parameter: `limit`, default value is 2)
@@ -194,6 +195,7 @@ Available rules:
 - `controllerServiceNaming` to validate controller service names against regex patterns based on service type (parameters: `patterns` map of fully qualified type to regex, optional `defaultPattern` for types not in the map). This rule produces no violations when no patterns are configured.
 - `parameterContextNaming` to validate parameter context names against a regex pattern (parameters: `defaultPattern` regex, optional `exclude` list of exact names to skip). This rule produces no violations when no pattern is configured.
 - `parameterProviderNaming` to validate parameter provider names against regex patterns based on provider type (parameters: `patterns` map of fully qualified type to regex, optional `defaultPattern` for types not in the map). This rule produces no violations when no patterns are configured.
+- `setupJournalTablesBackoff` to check that every `com.snowflake.openflow.runtime.processors.database.SetupJournalTables` processor that retries its `retry` relationship uses the `YIELD_PROCESSOR` backoff mechanism, so that a retried FlowFile keeps its place in the queue and FlowFiles for the same table stay in order
 
 ### Naming convention rules
 
