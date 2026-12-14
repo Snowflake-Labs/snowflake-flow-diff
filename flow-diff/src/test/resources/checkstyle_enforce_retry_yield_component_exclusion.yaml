@@ -14,9 +14,14 @@
 # limitations under the License.
 
 include:
-  - setupJournalTablesBackoff
+  - enforceRetryYield
 rules:
-  setupJournalTablesBackoff:
+  enforceRetryYield:
+    parameters:
+      processorTypes:
+        - org.apache.nifi.processors.standard.InvokeHTTP
+      relationships:
+        - Retry
     componentExclusions:
-      "JournalBackoffFlow":
-        - "journal-penalize"
+      "RetryYieldFlow":
+        - "type-penalize"

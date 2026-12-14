@@ -572,62 +572,94 @@ class FlowCheckstyleTest {
     }
 
     @Test
-    void testSetupJournalTablesBackoffReportsRetriedRetryWithoutYield() throws IOException {
-        final FlowSnapshotContainer container = loadFlow("flow_v12_setup_journal_tables_backoff.json");
-        final CheckstyleRulesConfig config = new CheckstyleRulesConfig(List.of("setupJournalTablesBackoff"), null, null);
+    void testEnforceRetryYieldWithoutConfigurationReportsNothing() throws IOException {
+        final FlowSnapshotContainer container = loadFlow("flow_v12_enforce_retry_yield.json");
 
-        final List<String> violations = FlowCheckstyle.getCheckstyleViolations(container, "JournalBackoffFlow", config);
+        final List<String> ruleOnlyViolations = FlowCheckstyle.getCheckstyleViolations(container, "RetryYieldFlow", enforceRetryYieldConfig(Map.of()));
+        final List<String> defaultViolations = FlowCheckstyle.getCheckstyleViolations(container, "RetryYieldFlow", null);
 
-        assertEquals(2, violations.size());
-        assertEquals(1, countViolationsContaining(violations, "journal-penalize"));
-        assertEquals(1, countViolationsContaining(violations, "journal-nested-penalize"));
+        assertEquals(0, ruleOnlyViolations.size());
+        assertEquals(0, countViolationsContaining(defaultViolations, "YIELD_PROCESSOR"));
+    }
+
+    @Test
+    void testEnforceRetryYieldByProcessorType() throws IOException {
+        final FlowSnapshotContainer container = loadFlow("flow_v12_enforce_retry_yield.json");
+        final CheckstyleRulesConfig config = enforceRetryYieldConfig(Map.of("processorTypes", "org.apache.nifi.processors.standard.InvokeHTTP"));
+
+        final List<String> violations = FlowCheckstyle.getCheckstyleViolations(container, "RetryYieldFlow", config);
+
+        assertEquals(3, violations.size());
+        assertEquals(1, countViolationsContaining(violations, "type-penalize"));
+        assertEquals(1, countViolationsContaining(violations, "type-failure-retried"));
+        assertEquals(1, countViolationsContaining(violations, "type-nested-penalize"));
         assertTrue(violations.stream().allMatch(violation -> violation.contains("PENALIZE_FLOWFILE") && violation.contains("YIELD_PROCESSOR")));
     }
 
     @Test
-    void testSetupJournalTablesBackoffPassesWithYieldProcessor() throws IOException {
-        final FlowSnapshotContainer container = loadFlow("flow_v12_setup_journal_tables_backoff.json");
-        final CheckstyleRulesConfig config = new CheckstyleRulesConfig(List.of("setupJournalTablesBackoff"), null, null);
+    void testEnforceRetryYieldLimitedToRelationships() throws IOException {
+        final FlowSnapshotContainer container = loadFlow("flow_v12_enforce_retry_yield.json");
+        final CheckstyleRulesConfig config = enforceRetryYieldConfig(Map.of(
+                "processorTypes", "org.apache.nifi.processors.standard.InvokeHTTP",
+                "relationships", "Retry"));
+
+        final List<String> violations = FlowCheckstyle.getCheckstyleViolations(container, "RetryYieldFlow", config);
+
+        assertEquals(2, violations.size());
+        assertEquals(1, countViolationsContaining(violations, "type-penalize"));
+        assertEquals(1, countViolationsContaining(violations, "type-nested-penalize"));
+        assertEquals(0, countViolationsContaining(violations, "type-failure-retried"));
+    }
+
+    @Test
+    void testEnforceRetryYieldByProcessorId() throws IOException {
+        final FlowSnapshotContainer container = loadFlow("flow_v12_enforce_retry_yield.json");
+        final CheckstyleRulesConfig config = enforceRetryYieldConfig(Map.of("processorIds", "id-penalize"));
+
+        final List<String> violations = FlowCheckstyle.getCheckstyleViolations(container, "RetryYieldFlow", config);
+
+        assertEquals(1, violations.size());
+        assertEquals(1, countViolationsContaining(violations, "id-penalize"));
+    }
+
+    @Test
+    void testEnforceRetryYieldPassesWithYieldProcessor() throws IOException {
+        final FlowSnapshotContainer container = loadFlow("flow_v12_enforce_retry_yield.json");
+        final CheckstyleRulesConfig config = enforceRetryYieldConfig(Map.of(
+                "processorTypes", "org.apache.nifi.processors.standard.InvokeHTTP",
+                "processorIds", "id-penalize"));
         final VersionedProcessGroup rootGroup = container.getFlowSnapshot().getFlowContents();
 
         rootGroup.getProcessors().forEach(processor -> processor.setBackoffMechanism("YIELD_PROCESSOR"));
         rootGroup.getProcessGroups().forEach(group -> group.getProcessors().forEach(processor -> processor.setBackoffMechanism("YIELD_PROCESSOR")));
 
-        assertEquals(0, FlowCheckstyle.getCheckstyleViolations(container, "JournalBackoffFlow", config).size());
+        assertEquals(0, FlowCheckstyle.getCheckstyleViolations(container, "RetryYieldFlow", config).size());
     }
 
     @Test
-    void testSetupJournalTablesBackoffIgnoresRetryThatIsNotRetried() throws IOException {
-        final FlowSnapshotContainer container = loadFlow("flow_v12_setup_journal_tables_backoff.json");
-        final CheckstyleRulesConfig config = new CheckstyleRulesConfig(List.of("setupJournalTablesBackoff"), null, null);
+    void testEnforceRetryYieldComponentExclusion() throws IOException {
+        final FlowSnapshotContainer container = loadFlow("flow_v12_enforce_retry_yield.json");
+        final CheckstyleRulesConfig config = CheckstyleRulesConfig.fromFile("src/test/resources/checkstyle_enforce_retry_yield_component_exclusion.yaml");
 
-        final List<String> violations = FlowCheckstyle.getCheckstyleViolations(container, "JournalBackoffFlow", config);
-
-        assertEquals(0, countViolationsContaining(violations, "journal-not-retried"));
-        assertEquals(0, countViolationsContaining(violations, "journal-failure-retried"));
-        assertEquals(0, countViolationsContaining(violations, "other-penalize"));
-        assertEquals(0, countViolationsContaining(violations, "journal-yield"));
-    }
-
-    @Test
-    void testSetupJournalTablesBackoffComponentExclusion() throws IOException {
-        final FlowSnapshotContainer container = loadFlow("flow_v12_setup_journal_tables_backoff.json");
-        final CheckstyleRulesConfig config = CheckstyleRulesConfig.fromFile("src/test/resources/checkstyle_setup_journal_tables_backoff_exclusion.yaml");
-
-        final List<String> violations = FlowCheckstyle.getCheckstyleViolations(container, "JournalBackoffFlow", config);
+        final List<String> violations = FlowCheckstyle.getCheckstyleViolations(container, "RetryYieldFlow", config);
 
         assertEquals(1, violations.size());
-        assertEquals(0, countViolationsContaining(violations, "journal-penalize"));
-        assertEquals(1, countViolationsContaining(violations, "journal-nested-penalize"));
+        assertEquals(0, countViolationsContaining(violations, "type-penalize"));
+        assertEquals(1, countViolationsContaining(violations, "type-nested-penalize"));
     }
 
     @Test
-    void testSetupJournalTablesBackoffIsIncludedByDefault() throws IOException {
-        final FlowSnapshotContainer container = loadFlow("flow_v12_setup_journal_tables_backoff.json");
+    void testEnforceRetryYieldOverride() throws IOException {
+        final FlowSnapshotContainer container = loadFlow("flow_v12_enforce_retry_yield.json");
+        final CheckstyleRulesConfig config = CheckstyleRulesConfig.fromFile("src/test/resources/checkstyle_enforce_retry_yield_override.yaml");
 
-        final List<String> violations = FlowCheckstyle.getCheckstyleViolations(container, "JournalBackoffFlow", null);
+        final List<String> matchingFlowViolations = FlowCheckstyle.getCheckstyleViolations(container, "RetryYieldFlow", config);
+        final List<String> otherFlowViolations = FlowCheckstyle.getCheckstyleViolations(container, "OtherFlow", config);
 
-        assertEquals(1, countViolationsContaining(violations, "journal-penalize"));
+        assertEquals(2, matchingFlowViolations.size());
+        assertEquals(1, countViolationsContaining(matchingFlowViolations, "id-penalize"));
+        assertEquals(1, countViolationsContaining(matchingFlowViolations, "type-penalize"));
+        assertEquals(0, otherFlowViolations.size());
     }
 
     private static FlowSnapshotContainer loadFlow(final String resource) throws IOException {
@@ -636,6 +668,11 @@ class FlowCheckstyleTest {
 
     private static CheckstyleRulesConfig removedConnectionConfig() {
         return new CheckstyleRulesConfig(List.of("removedConnection"), null, null);
+    }
+
+    private static CheckstyleRulesConfig enforceRetryYieldConfig(final Map<String, Object> parameters) {
+        final RuleConfig ruleConfig = new RuleConfig(parameters, null, null, null);
+        return new CheckstyleRulesConfig(List.of("enforceRetryYield"), null, Map.of("enforceRetryYield", ruleConfig));
     }
 
     private static VersionedConnection onlyRootConnection(final FlowSnapshotContainer container) {
