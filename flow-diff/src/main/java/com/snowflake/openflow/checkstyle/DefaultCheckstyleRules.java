@@ -20,6 +20,7 @@ import com.snowflake.openflow.checkstyle.CheckstyleRulesConfig.RuleConfig;
 import com.snowflake.openflow.checkstyle.rules.BackpressureThresholdRule;
 import com.snowflake.openflow.checkstyle.rules.ConcurrentTasksRule;
 import com.snowflake.openflow.checkstyle.rules.EnforcePrioritizer;
+import com.snowflake.openflow.checkstyle.rules.EnforceRetryYieldRule;
 import com.snowflake.openflow.checkstyle.rules.NoSelfLoopRule;
 import com.snowflake.openflow.checkstyle.rules.RemovedConnectionRule;
 import com.snowflake.openflow.checkstyle.rules.SnapshotMetadataRule;
@@ -47,7 +48,8 @@ public enum DefaultCheckstyleRules {
     PROCESSOR_NAMING("processorNaming", new ProcessorNamingRule()),
     CONTROLLER_SERVICE_NAMING("controllerServiceNaming", new ControllerServiceNamingRule()),
     PARAMETER_CONTEXT_NAMING("parameterContextNaming", new ParameterContextNamingRule()),
-    PARAMETER_PROVIDER_NAMING("parameterProviderNaming", new ParameterProviderNamingRule());
+    PARAMETER_PROVIDER_NAMING("parameterProviderNaming", new ParameterProviderNamingRule()),
+    ENFORCE_RETRY_YIELD("enforceRetryYield", new EnforceRetryYieldRule());
 
     private final String id;
     private final CheckstyleRule implementation;

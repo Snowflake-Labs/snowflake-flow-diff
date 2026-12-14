@@ -179,6 +179,7 @@ The following table summarizes what each rule reports and which identifiers you 
 | `controllerServiceNaming` | Controller Service name, type, and UUID | Controller Service UUID (`VersionedControllerService#getIdentifier`) |
 | `parameterContextNaming` | Parameter Context name | _Not applicable_ |
 | `parameterProviderNaming` | Parameter Provider name, type, and UUID | _Not applicable_ |
+| `enforceRetryYield` | Processor name, type, and UUID | Processor UUID (`VersionedProcessor#getIdentifier`) |
 
 Available rules:
 - `concurrentTasks` to check the number of concurrent tasks and define an upper limit (parameter: `limit`, default value is 2)
@@ -194,6 +195,7 @@ Available rules:
 - `controllerServiceNaming` to validate controller service names against regex patterns based on service type (parameters: `patterns` map of fully qualified type to regex, optional `defaultPattern` for types not in the map). This rule produces no violations when no patterns are configured.
 - `parameterContextNaming` to validate parameter context names against a regex pattern (parameters: `defaultPattern` regex, optional `exclude` list of exact names to skip). This rule produces no violations when no pattern is configured.
 - `parameterProviderNaming` to validate parameter provider names against regex patterns based on provider type (parameters: `patterns` map of fully qualified type to regex, optional `defaultPattern` for types not in the map). This rule produces no violations when no patterns are configured.
+- `enforceRetryYield` to check that selected processors which retry a relationship use the `YIELD_PROCESSOR` backoff mechanism instead of `PENALIZE_FLOWFILE`, so that a retried FlowFile keeps its position in the queue (parameters: `processorTypes` and/or `processorIds`, comma-separated lists or YAML lists selecting the processors to check, optional `relationships` to only consider some retried relationships). This rule produces no violations when neither `processorTypes` nor `processorIds` is configured.
 
 ### Naming convention rules
 
@@ -270,6 +272,26 @@ rules:
 ```
 
 All naming rules support the standard `overrides` mechanism to apply different patterns per flow name, and `componentExclusions` to silence violations for specific component UUIDs (where applicable). When a per-flow override specifies `patterns`, it replaces the entire top-level `patterns` map for matching flows rather than merging with it.
+
+### Retry backoff rule
+
+With the `PENALIZE_FLOWFILE` backoff mechanism, a FlowFile routed to a retried relationship is penalized and other FlowFiles in the queue can be processed before it. When the order of FlowFiles matters, the processor should yield instead. The `enforceRetryYield` rule checks that the selected processors use `YIELD_PROCESSOR` whenever they retry a relationship:
+
+```yaml
+include:
+  - enforceRetryYield
+rules:
+  enforceRetryYield:
+    parameters:
+      processorTypes:
+        - org.apache.nifi.processors.standard.InvokeHTTP
+      processorIds:
+        - 0d6d6f6b-0192-1000-0000-000000000000
+      relationships:
+        - Retry
+```
+
+A processor is checked when its type is listed in `processorTypes` or its UUID is listed in `processorIds`. If `relationships` is set, only those retried relationships are considered; otherwise any retried relationship is. `overrides` can set any of these parameters per flow name, each overridden parameter replacing the top-level value, and `componentExclusions` silences violations for specific processor UUIDs.
 
 ## Flow graph
 
