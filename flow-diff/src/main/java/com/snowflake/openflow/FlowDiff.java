@@ -77,6 +77,8 @@ public class FlowDiff {
     private static String flowName;
     private static Map<String, VersionedParameterContext> parameterContexts;
     private static Map<String, VersionedProcessGroup> processGroups;
+    private static Map<String, String> controllerServiceNamesA = Map.of();
+    private static Map<String, String> controllerServiceNamesB = Map.of();
     private static List<String> checkstyleViolations;
     private static boolean jsonParseError;
     private static boolean flowGraphEnabled;
@@ -156,6 +158,8 @@ public class FlowDiff {
                 flowName = "";
                 parameterContexts = new HashMap<>();
                 processGroups = new HashMap<>();
+                controllerServiceNamesA = Map.of();
+                controllerServiceNamesB = Map.of();
                 flowGraph = null;
                 jsonParseError = false;
 
@@ -361,8 +365,15 @@ public class FlowDiff {
                     break;
                 }
                 case PROPERTY_CHANGED: {
+                    final String propKey = diff.getFieldName().get();
+                    Object valueA = diff.getValueA();
+                    Object valueB = diff.getValueB();
+                    if (identifiesControllerService(diff.getComponentB(), propKey) || identifiesControllerService(diff.getComponentA(), propKey)) {
+                        valueA = resolveControllerServiceName(valueA == null ? null : valueA.toString(), controllerServiceNamesA);
+                        valueB = resolveControllerServiceName(valueB == null ? null : valueB.toString(), controllerServiceNamesB);
+                    }
                     System.out.println("- In " + printComponent(diff.getComponentA()) + ", the value of the property "
-                            + "`" + diff.getFieldName().get() + "` changed from " + printFromTo(diff.getValueA(), diff.getValueB()));
+                            + "`" + propKey + "` changed from " + printFromTo(valueA, valueB));
                     break;
                 }
                 case CONCURRENT_TASKS_CHANGED: {
@@ -463,6 +474,9 @@ public class FlowDiff {
                             propValue = "<Sensitive Value>";
                         } else {
                             propValue = ((VersionedConfigurableExtension) diff.getComponentB()).getProperties().get(propKey);
+                            if (propertyDescriptor != null && propertyDescriptor.getIdentifiesControllerService()) {
+                                propValue = resolveControllerServiceName(propValue, controllerServiceNamesB);
+                            }
                         }
                     }
                     System.out.println("- In " + printComponent(diff.getComponentA())
@@ -692,6 +706,9 @@ public class FlowDiff {
         }
         sanitizeProcessGroup(snapshotB.getFlowSnapshot().getFlowContents());
 
+        controllerServiceNamesA = snapshotA == null ? Map.of() : getControllerServiceNames(snapshotA.getFlowSnapshot());
+        controllerServiceNamesB = getControllerServiceNames(snapshotB.getFlowSnapshot());
+
         processGroups = new HashMap<>();
         // Register A's groups first so B can overwrite — B takes display-name priority
         VersionedProcessGroup rootPGA = null;
@@ -779,6 +796,52 @@ public class FlowDiff {
 
     private static String instanceIdOrEmpty(final VersionedComponent component) {
         return component == null || component.getInstanceIdentifier() == null ? "" : component.getInstanceIdentifier();
+    }
+
+    static Map<String, String> getControllerServiceNames(final RegisteredFlowSnapshot snapshot) {
+        final Map<String, String> names = new HashMap<>();
+        if (snapshot.getExternalControllerServices() != null) {
+            snapshot.getExternalControllerServices().forEach((id, ref) -> {
+                if (ref != null && !isEmpty(ref.getName())) {
+                    names.put(id, ref.getName());
+                }
+            });
+        }
+        collectControllerServiceNames(snapshot.getFlowContents(), names);
+        return names;
+    }
+
+    private static void collectControllerServiceNames(final VersionedProcessGroup group, final Map<String, String> names) {
+        if (group == null) {
+            return;
+        }
+        if (group.getControllerServices() != null) {
+            for (final VersionedControllerService service : group.getControllerServices()) {
+                if (!isEmpty(service.getName())) {
+                    names.put(service.getIdentifier(), service.getName());
+                }
+            }
+        }
+        if (group.getProcessGroups() != null) {
+            for (final VersionedProcessGroup child : group.getProcessGroups()) {
+                collectControllerServiceNames(child, names);
+            }
+        }
+    }
+
+    static boolean identifiesControllerService(final VersionedComponent component, final String propKey) {
+        if (!(component instanceof VersionedConfigurableExtension extension) || extension.getPropertyDescriptors() == null) {
+            return false;
+        }
+        final VersionedPropertyDescriptor descriptor = extension.getPropertyDescriptors().get(propKey);
+        return descriptor != null && descriptor.getIdentifiesControllerService();
+    }
+
+    static String resolveControllerServiceName(final String serviceId, final Map<String, String> names) {
+        if (serviceId == null) {
+            return null;
+        }
+        return names.getOrDefault(serviceId, serviceId);
     }
 
     private static void registerProcessGroups(final VersionedProcessGroup rootPG) {
