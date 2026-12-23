@@ -16,10 +16,7 @@
  */
 package com.snowflake.openflow;
 
-import com.fasterxml.jackson.core.JsonFactory;
 import com.fasterxml.jackson.core.JsonParseException;
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.nifi.registry.flow.diff.DifferenceType;
 import org.apache.nifi.registry.flow.diff.FlowDifference;
 import org.junit.jupiter.api.Test;
@@ -246,36 +243,18 @@ class FlowDiffTest {
 
     @Test
     void testControllerServiceReferenceResolvesToName() throws IOException {
-        final String originalFlow = Files.readString(Path.of("src/test/resources/flow_v6_parameter_value.json"));
-        final String withServiceA = originalFlow
-                .replace("\"controllerServices\" : [ ],", "\"controllerServices\" : [ {\"identifier\" : \"cs-a\", \"name\" : \"Proxy A\","
-                        + " \"groupIdentifier\" : \"flow-contents-group\", \"componentType\" : \"CONTROLLER_SERVICE\","
-                        + " \"type\" : \"org.apache.nifi.proxy.StandardProxyConfigurationService\", \"properties\" : { }, \"propertyDescriptors\" : { } } ],")
-                .replace("\"nonSens\" : \"#{addedParam}\",", "\"nonSens\" : \"#{addedParam}\",\n        \"proxy-configuration-service\" : \"cs-a\",");
-        final String withServiceB = withServiceA
-                .replace("\"externalControllerServices\" : { },", "\"externalControllerServices\" : { \"cs-b\" : { \"identifier\" : \"cs-b\", \"name\" : \"Proxy B\" } },")
-                .replace("\"proxy-configuration-service\" : \"cs-a\",", "\"proxy-configuration-service\" : \"cs-b\",");
-        final Path flowA = tempDir.resolve("flow_cs_a.json");
-        final Path flowB = tempDir.resolve("flow_cs_b.json");
-        Files.writeString(flowA, withServiceA);
-        Files.writeString(flowB, withServiceB);
+        // services live in a child group; Proxy A is renamed and Proxy B is only an external reference in the after flow
+        final String output = captureRun(
+                "src/test/resources/flow_v13_controller_service_before.json",
+                "src/test/resources/flow_v13_controller_service_after.json");
 
-        final Set<FlowDifference> diffs = FlowDiff.getDiff(flowA.toString(), flowB.toString(), false, null);
-        final FlowDifference change = diffs.stream()
-                .filter(d -> d.getDifferenceType() == DifferenceType.PROPERTY_CHANGED
-                        && "proxy-configuration-service".equals(d.getFieldName().orElse(null)))
-                .findFirst()
-                .orElseThrow();
-
-        assertTrue(FlowDiff.identifiesControllerService(change.getComponentB(), "proxy-configuration-service"));
-        assertFalse(FlowDiff.identifiesControllerService(change.getComponentB(), "nonSens"));
-        final JsonFactory factory = new JsonFactory(new ObjectMapper().configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false));
-        final Map<String, String> namesA = FlowDiff.getControllerServiceNames(FlowDiff.getFlowContainer(flowA.toString(), factory).getFlowSnapshot());
-        final Map<String, String> namesB = FlowDiff.getControllerServiceNames(FlowDiff.getFlowContainer(flowB.toString(), factory).getFlowSnapshot());
-        assertEquals("Proxy A", FlowDiff.resolveControllerServiceName(change.getValueA().toString(), namesA));
-        assertEquals("Proxy B", FlowDiff.resolveControllerServiceName(change.getValueB().toString(), namesB));
+        assertTrue(output.contains("the value of the property `proxy-configuration-service` changed from `Proxy A` to `Proxy B`"), output);
+        assertTrue(output.contains("the value of the property `connection-pool` changed from "
+                + "`Shared Pool (cs-pool-1)` to `Shared Pool (cs-pool-2)`"), output);
+        assertTrue(output.contains("a property has been added: `fallback-proxy` = `Proxy A v2`"), output);
+        assertFalse(output.contains("`cs-proxy-"), output);
         // unknown identifiers fall back to the raw value
-        assertEquals("cs-unknown", FlowDiff.resolveControllerServiceName("cs-unknown", namesB));
+        assertEquals("cs-unknown", FlowDiff.resolveControllerServiceName("cs-unknown", Map.of()));
     }
 
     @Test

@@ -369,8 +369,17 @@ public class FlowDiff {
                     Object valueA = diff.getValueA();
                     Object valueB = diff.getValueB();
                     if (identifiesControllerService(diff.getComponentB(), propKey) || identifiesControllerService(diff.getComponentA(), propKey)) {
-                        valueA = resolveControllerServiceName(valueA == null ? null : valueA.toString(), controllerServiceNamesA);
-                        valueB = resolveControllerServiceName(valueB == null ? null : valueB.toString(), controllerServiceNamesB);
+                        final String idA = valueA == null ? null : valueA.toString();
+                        final String idB = valueB == null ? null : valueB.toString();
+                        String nameA = resolveControllerServiceName(idA, controllerServiceNamesA);
+                        String nameB = resolveControllerServiceName(idB, controllerServiceNamesB);
+                        // distinct services sharing a name would otherwise render as an unchanged value
+                        if (nameA != null && nameA.equals(nameB) && !Objects.equals(idA, idB)) {
+                            nameA = nameA + " (" + idA + ")";
+                            nameB = nameB + " (" + idB + ")";
+                        }
+                        valueA = nameA;
+                        valueB = nameB;
                     }
                     System.out.println("- In " + printComponent(diff.getComponentA()) + ", the value of the property "
                             + "`" + propKey + "` changed from " + printFromTo(valueA, valueB));
@@ -474,7 +483,7 @@ public class FlowDiff {
                             propValue = "<Sensitive Value>";
                         } else {
                             propValue = ((VersionedConfigurableExtension) diff.getComponentB()).getProperties().get(propKey);
-                            if (propertyDescriptor != null && propertyDescriptor.getIdentifiesControllerService()) {
+                            if (identifiesControllerService(diff.getComponentB(), propKey)) {
                                 propValue = resolveControllerServiceName(propValue, controllerServiceNamesB);
                             }
                         }
@@ -807,6 +816,7 @@ public class FlowDiff {
                 }
             });
         }
+        // in-flow services are collected last so their names take precedence over external references
         collectControllerServiceNames(snapshot.getFlowContents(), names);
         return names;
     }
