@@ -28,6 +28,7 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -238,6 +239,22 @@ class FlowDiffTest {
         assertFalse(output.contains("(SOURCE_CHANGED)"));
         assertFalse(output.contains("org.apache.nifi.flow.VersionedConnection@"));
         assertFalse(output.contains("Optional.empty"));
+    }
+
+    @Test
+    void testControllerServiceReferenceResolvesToName() throws IOException {
+        // services live in a child group; Proxy A is renamed and Proxy B is only an external reference in the after flow
+        final String output = captureRun(
+                "src/test/resources/flow_v13_controller_service_before.json",
+                "src/test/resources/flow_v13_controller_service_after.json");
+
+        assertTrue(output.contains("the value of the property `proxy-configuration-service` changed from `Proxy A` to `Proxy B`"), output);
+        assertTrue(output.contains("the value of the property `connection-pool` changed from "
+                + "`Shared Pool (cs-pool-1)` to `Shared Pool (cs-pool-2)`"), output);
+        assertTrue(output.contains("a property has been added: `fallback-proxy` = `Proxy A v2`"), output);
+        assertFalse(output.contains("`cs-proxy-"), output);
+        // unknown identifiers fall back to the raw value
+        assertEquals("cs-unknown", FlowDiff.resolveControllerServiceName("cs-unknown", Map.of()));
     }
 
     @Test

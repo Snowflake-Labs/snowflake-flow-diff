@@ -1,0 +1,212 @@
+{
+  "externalControllerServices": {
+    "cs-proxy-b": {
+      "identifier": "cs-proxy-b",
+      "name": "Proxy B"
+    }
+  },
+  "flow": {
+    "createdTimestamp": 0,
+    "description": "controller service references",
+    "identifier": "cs-flow-test",
+    "lastModifiedTimestamp": 0,
+    "name": "ControllerServiceFlow",
+    "versionCount": 0
+  },
+  "flowContents": {
+    "comments": "",
+    "componentType": "PROCESS_GROUP",
+    "connections": [],
+    "controllerServices": [],
+    "defaultBackPressureDataSizeThreshold": "1 GB",
+    "defaultBackPressureObjectThreshold": 10000,
+    "defaultFlowFileExpiration": "0 sec",
+    "executionEngine": "INHERITED",
+    "externalControllerServiceReferences": {},
+    "flowFileConcurrency": "UNBOUNDED",
+    "flowFileOutboundPolicy": "STREAM_WHEN_AVAILABLE",
+    "funnels": [],
+    "identifier": "cs-root-pg",
+    "inputPorts": [],
+    "labels": [],
+    "maxConcurrentTasks": 1,
+    "name": "ControllerServiceFlow",
+    "outputPorts": [],
+    "position": {
+      "x": 0.0,
+      "y": 0.0
+    },
+    "processGroups": [
+      {
+        "comments": "",
+        "componentType": "PROCESS_GROUP",
+        "connections": [],
+        "controllerServices": [
+          {
+            "bundle": {
+              "artifact": "nifi-standard-services-api-nar",
+              "group": "org.apache.nifi",
+              "version": "2.0.0"
+            },
+            "comments": "",
+            "componentType": "CONTROLLER_SERVICE",
+            "controllerServiceApis": [],
+            "groupIdentifier": "cs-group-a",
+            "identifier": "cs-proxy-a",
+            "name": "Proxy A v2",
+            "position": {
+              "x": 0.0,
+              "y": 0.0
+            },
+            "properties": {},
+            "propertyDescriptors": {},
+            "scheduledState": "DISABLED",
+            "type": "org.apache.nifi.proxy.StandardProxyConfigurationService"
+          },
+          {
+            "bundle": {
+              "artifact": "nifi-standard-services-api-nar",
+              "group": "org.apache.nifi",
+              "version": "2.0.0"
+            },
+            "comments": "",
+            "componentType": "CONTROLLER_SERVICE",
+            "controllerServiceApis": [],
+            "groupIdentifier": "cs-group-a",
+            "identifier": "cs-pool-1",
+            "name": "Shared Pool",
+            "position": {
+              "x": 0.0,
+              "y": 0.0
+            },
+            "properties": {},
+            "propertyDescriptors": {},
+            "scheduledState": "DISABLED",
+            "type": "org.apache.nifi.proxy.StandardProxyConfigurationService"
+          },
+          {
+            "bundle": {
+              "artifact": "nifi-standard-services-api-nar",
+              "group": "org.apache.nifi",
+              "version": "2.0.0"
+            },
+            "comments": "",
+            "componentType": "CONTROLLER_SERVICE",
+            "controllerServiceApis": [],
+            "groupIdentifier": "cs-group-a",
+            "identifier": "cs-pool-2",
+            "name": "Shared Pool",
+            "position": {
+              "x": 0.0,
+              "y": 0.0
+            },
+            "properties": {},
+            "propertyDescriptors": {},
+            "scheduledState": "DISABLED",
+            "type": "org.apache.nifi.proxy.StandardProxyConfigurationService"
+          }
+        ],
+        "defaultBackPressureDataSizeThreshold": "1 GB",
+        "defaultBackPressureObjectThreshold": 10000,
+        "defaultFlowFileExpiration": "0 sec",
+        "executionEngine": "INHERITED",
+        "externalControllerServiceReferences": {},
+        "flowFileConcurrency": "UNBOUNDED",
+        "flowFileOutboundPolicy": "STREAM_WHEN_AVAILABLE",
+        "funnels": [],
+        "groupIdentifier": "cs-root-pg",
+        "identifier": "cs-group-a",
+        "inputPorts": [],
+        "labels": [],
+        "maxConcurrentTasks": 1,
+        "name": "Group A",
+        "outputPorts": [],
+        "position": {
+          "x": 0.0,
+          "y": 0.0
+        },
+        "processGroups": [],
+        "processors": [
+          {
+            "autoTerminatedRelationships": [
+              "success"
+            ],
+            "backoffMechanism": "PENALIZE_FLOWFILE",
+            "bulletinLevel": "WARN",
+            "bundle": {
+              "artifact": "nifi-standard-nar",
+              "group": "org.apache.nifi",
+              "version": "2.0.0"
+            },
+            "comments": "",
+            "componentType": "PROCESSOR",
+            "concurrentlySchedulableTaskCount": 1,
+            "executionNode": "ALL",
+            "groupIdentifier": "cs-group-a",
+            "identifier": "cs-proc-invokehttp",
+            "maxBackoffPeriod": "10 mins",
+            "name": "InvokeHTTP",
+            "penaltyDuration": "30 sec",
+            "position": {
+              "x": 0.0,
+              "y": 0.0
+            },
+            "properties": {
+              "proxy-configuration-service": "cs-proxy-b",
+              "connection-pool": "cs-pool-2",
+              "fallback-proxy": "cs-proxy-a"
+            },
+            "propertyDescriptors": {
+              "proxy-configuration-service": {
+                "displayName": "proxy-configuration-service",
+                "dynamic": false,
+                "identifiesControllerService": true,
+                "name": "proxy-configuration-service",
+                "sensitive": false
+              },
+              "connection-pool": {
+                "displayName": "connection-pool",
+                "dynamic": false,
+                "identifiesControllerService": true,
+                "name": "connection-pool",
+                "sensitive": false
+              },
+              "fallback-proxy": {
+                "displayName": "fallback-proxy",
+                "dynamic": false,
+                "identifiesControllerService": true,
+                "name": "fallback-proxy",
+                "sensitive": false
+              }
+            },
+            "retriedRelationships": [],
+            "retryCount": 10,
+            "runDurationMillis": 0,
+            "scheduledState": "ENABLED",
+            "schedulingPeriod": "1 min",
+            "schedulingStrategy": "TIMER_DRIVEN",
+            "style": {},
+            "type": "org.apache.nifi.processors.standard.InvokeHTTP",
+            "yieldDuration": "1 sec"
+          }
+        ],
+        "remoteProcessGroups": [],
+        "scheduledState": "ENABLED",
+        "statelessFlowTimeout": "1 min"
+      }
+    ],
+    "processors": [],
+    "remoteProcessGroups": [],
+    "scheduledState": "ENABLED",
+    "statelessFlowTimeout": "1 min"
+  },
+  "flowEncodingVersion": "1.0",
+  "latest": false,
+  "parameterContexts": {},
+  "parameterProviders": {},
+  "snapshotMetadata": {
+    "author": "test",
+    "flowIdentifier": "cs-flow-test",
+    "timestamp": 0
+  }
+}
